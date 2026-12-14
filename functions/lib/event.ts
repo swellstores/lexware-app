@@ -14,6 +14,8 @@ import type { Context, Outcome } from "./process";
 import type { Settings } from "./settings";
 
 export const GIVE_UP_MS = 24 * 60 * 60 * 1000;
+/** How long a shipped order waits for the due date Wholesale Desk sets within seconds (invoice-shipped-order) */
+export const DUE_DATE_WAIT_MS = 60 * 60 * 1000;
 
 export async function handleEvent(
   req: SwellRequest,

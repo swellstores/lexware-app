@@ -3,6 +3,7 @@ import createInvoice from "../../functions/create-invoice";
 import creditRefund from "../../functions/credit-refund";
 import invoiceOrder from "../../functions/invoice-order";
 import invoicePlacedOrder from "../../functions/invoice-placed-order";
+import invoiceShippedOrder from "../../functions/invoice-shipped-order";
 import processDocument from "../../functions/process-document";
 import ProcessDocuments from "../../functions/process-documents";
 import resolveDocument from "../../functions/resolve-document";
@@ -147,6 +148,120 @@ describe("order.submitted", () => {
     expect(result).toMatchObject({ result: "exists", number: "RE0001" });
     expect(lexware.vouchers).toHaveLength(1);
     expect(store.documents).toHaveLength(1);
+  });
+
+  describe("terms counted from the first shipment", () => {
+    const DUE = "2026-12-25T14:03:11.000Z";
+    const shipment = { id: "shipment-1", order_id: termsOrder.id, $event: { type: "shipment.created", delivery: { attempts: 0 } } };
+
+    /** As Wholesale Desk places it: no due date until the first shipment */
+    function waitingOrder(changes: Record<string, any> = {}) {
+      return { ...termsOrder, ...changes, $app: { wholesale_desk: { terms: true, net_days: 30, due_from: "shipment", po_number: "PO-991" } } };
+    }
+
+    function shipped(data: Record<string, any>) {
+      return invoiceShippedOrder(request(data));
+    }
+
+    it("leaves the order alone when it is placed, and invoices it with its due date when it ships", async () => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-25T14:03:11.000Z") });
+      const order = waitingOrder();
+      // Drafts, which are read again from Lexware whenever they are worked on
+      store = createStore({ settings: { ...TERMS, documents: { ...TERMS.documents, mode: "draft" } }, orders: [order] });
+      expect(await placed(order)).toEqual({ skipped: "Nothing to do for this record" });
+      expect(store.documents).toHaveLength(0);
+
+      // Wholesale Desk sets the due date when the order ships
+      order.$app.wholesale_desk = { ...order.$app.wholesale_desk, date_due: DUE } as typeof order.$app.wholesale_desk;
+      expect(await shipped(shipment)).toMatchObject({ result: "created", number: "RE0001" });
+      expect(store.documents[0]).toMatchObject({ source: "shipment.created", key: `invoice:${order.id}`, lexware_status: "draft" });
+      const voucher = lexware.vouchers[0];
+      expect(voucher.lineItems[0].name).toBe("Bestellung Nr. 100302 / PO PO-991 vom 10.10.2026");
+      expect(voucher.paymentConditions).toEqual({ paymentTermLabel: "Zahlbar bis zum 25.12.2026.", paymentTermDuration: 30 });
+
+      // A later shipment, or an update of this one, changes nothing: the record is not worked on and Lexware is not asked
+      const before = { ...store.documents[0] };
+      const calls = lexware.calls.length;
+      store.swell.post.mockClear();
+      store.swell.put.mockClear();
+      expect(await shipped({ ...shipment, id: "shipment-2" })).toEqual({ skipped: "Nothing to do for this record" });
+      expect(await shipped({ ...shipment, $event: { type: "shipment.updated" } })).toEqual({ skipped: "Nothing to do for this record" });
+      expect(store.swell.post).not.toHaveBeenCalled();
+      expect(store.swell.put).not.toHaveBeenCalled();
+      expect(store.documents).toEqual([before]);
+      expect(lexware.calls).toHaveLength(calls);
+    });
+
+    it("fails the delivery until Wholesale Desk has set the due date, so Swell delivers the event again", async () => {
+      const order = waitingOrder();
+      store = createStore({ settings: TERMS, orders: [order] });
+      expect((await thrown(() => shipped(shipment))).message).toBe("Order 100302 has no due date from its shipment yet");
+      expect(store.documents).toHaveLength(0);
+      expect(fetch).not.toHaveBeenCalled();
+
+      order.$app.wholesale_desk = { ...order.$app.wholesale_desk, date_due: DUE } as typeof order.$app.wholesale_desk;
+      const again = { ...shipment, $event: { type: "shipment.created", delivery: { attempts: 1 } } };
+      expect(await shipped(again)).toMatchObject({ result: "created", number: "RE0001" });
+      expect(lexware.vouchers).toHaveLength(1);
+    });
+
+    it("finishes a first try that Lexware cut short when Swell delivers the event again", async () => {
+      const order = waitingOrder();
+      order.$app.wholesale_desk = { ...order.$app.wholesale_desk, date_due: DUE } as typeof order.$app.wholesale_desk;
+      store = createStore({ settings: TERMS, orders: [order] });
+      lexware.state.intercept = () => lexware.json(503, {});
+      expect((await thrown(() => shipped(shipment))).status).toBe(503);
+      expect(store.documents[0]).toMatchObject({ status: "pending", problem_code: "temporary" });
+
+      lexware.state.intercept = undefined;
+      const again = { ...shipment, $event: { type: "shipment.created", delivery: { attempts: 1, date_first_failed: new Date().toISOString() } } };
+      expect(await shipped(again)).toMatchObject({ result: "created", number: "RE0001" });
+      expect(store.documents).toHaveLength(1);
+      expect(lexware.vouchers).toHaveLength(1);
+    });
+
+    it("waits an hour for the due date, then invoices the order without one", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const order = waitingOrder();
+      store = createStore({ settings: TERMS, orders: [order] });
+      const failedAgo = (minutes: number) => ({
+        ...shipment,
+        $event: { type: "shipment.created", delivery: { attempts: 3, date_first_failed: new Date(Date.now() - minutes * 60 * 1000).toISOString() } },
+      });
+
+      expect((await thrown(() => shipped(failedAgo(59)))).message).toBe("Order 100302 has no due date from its shipment yet");
+      expect(store.documents).toHaveLength(0);
+      expect(warn).not.toHaveBeenCalled();
+
+      // Wholesale Desk is gone or failing: Lexware applies the contact's or the account's terms
+      expect(await shipped(failedAgo(61))).toMatchObject({ result: "created", number: "RE0001" });
+      expect(lexware.vouchers[0].paymentConditions).toBeUndefined();
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0][0]).toContain("Order 100302");
+      warn.mockRestore();
+    });
+
+    it("does nothing for other orders, paid ones, other payment methods, or draft and canceled shipments", async () => {
+      const ready = waitingOrder();
+      ready.$app.wholesale_desk = { ...ready.$app.wholesale_desk, date_due: DUE } as typeof ready.$app.wholesale_desk;
+      const paid = { ...ready, id: "aaaaaaaaaaaaaaaaaaaaaaa1", paid: true };
+      const card = { ...ready, id: "aaaaaaaaaaaaaaaaaaaaaaa2", billing: { ...ready.billing, method: "card" } };
+      const byDate = { ...termsOrder, id: "aaaaaaaaaaaaaaaaaaaaaaa3" };
+      store = createStore({ settings: TERMS, orders: [ready, paid, card, byDate] });
+
+      for (const data of [
+        { ...shipment, order_id: byDate.id },
+        { ...shipment, order_id: paid.id },
+        { ...shipment, order_id: card.id },
+        { ...shipment, order_id: "aaaaaaaaaaaaaaaaaaaaaaa9" },
+        { ...shipment, draft: true },
+        { ...shipment, canceled: true },
+      ]) {
+        expect(await shipped(data)).toEqual({ skipped: "Nothing to do for this record" });
+      }
+      expect(store.documents).toHaveLength(0);
+      expect(fetch).not.toHaveBeenCalled();
+    });
   });
 });
 

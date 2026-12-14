@@ -345,6 +345,15 @@ function readRecipient(order: SwellRecord) {
   return { address, person, company, country, email: (account.email || order.account_email || undefined) as string | undefined };
 }
 
+/**
+ * True while an order's terms count from its first shipment and it has no due date yet:
+ * Wholesale Desk writes `due_from: "shipment"` and sets `date_due` when the order ships
+ */
+export function awaitsShipment(order: SwellRecord | undefined): boolean {
+  const terms: SwellRecord = order?.$app?.wholesale_desk || {};
+  return terms.due_from === "shipment" && !(terms.date_due && !Number.isNaN(Date.parse(terms.date_due)));
+}
+
 /** What rules an order out before Lexware is asked anything */
 export function checkOrder(order: SwellRecord): void {
   if (String(order.currency || "").toUpperCase() !== "EUR") {

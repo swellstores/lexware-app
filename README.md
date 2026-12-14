@@ -24,6 +24,7 @@ Settings are separate for the store's test and live environments, and both start
 | --- | --- |
 | An order becomes paid | An invoice |
 | An order is placed unpaid with a payment method listed under **Also invoice unpaid orders paid with these payment methods** | An open invoice, due on the order's due date when it has one |
+| Such an order whose payment terms count from its first shipment ships | An open invoice, due on the date set when it shipped. Nothing when it is placed |
 | A payment of an invoiced order is refunded, in part or in full | A credit note that names the invoice |
 | **Create Lexware invoice** on an order, or **Create Lexware invoices** on selected orders | An invoice, paid or not |
 
@@ -39,14 +40,17 @@ For business customers who pay later, for example by bank transfer within 30 day
 
 The invoice of an unpaid order does not say that it is paid. It arrives in Lexware as open, and the payments are assigned to it in Lexware, as for every other invoice (see "Limits and known issues").
 
-Apps such as Wholesale Desk can add terms to an order in `$app.wholesale_desk`. The app reads two of its fields when they are present and ignores them otherwise, so Wholesale Desk is not required:
+Apps such as Wholesale Desk can add terms to an order in `$app.wholesale_desk`. The app reads three of its fields when they are present and ignores them otherwise, so Wholesale Desk is not required:
 
 | Field | On the Lexware invoice |
 | --- | --- |
 | `date_due` (date and time) | The due date: its day in German time, never before the invoice date. Sent as `paymentConditions` with `paymentTermDuration` in days from the invoice date and the label "Zahlbar bis zum 25.12.2026." ("Payable by 25 Dec 2026."). Without it, Lexware applies the payment terms of the contact or the account |
 | `po_number` (up to 60 characters) | Beside the order number in the invoice's first line: "Bestellung Nr. 1001 / PO 4500-77 vom 25.11.2026". Lexware's invoices have no field of their own for it |
+| `due_from` | `"shipment"`: the terms count from the order's first shipment, and the invoice waits for it. See below |
 
 A paid order's invoice still says that it is paid, whatever `date_due` says.
+
+**Terms from the first shipment.** When Wholesale Desk counts an order's terms from its first shipment, it places the order with `due_from: "shipment"` and no `date_due`. Such an order is not invoiced when it is placed. Wholesale Desk sets `date_due` when the order's first shipment is made, and the app invoices the order then (events `shipment.created` and `shipment.updated`; draft and canceled shipments don't count), with that due date. Both apps act on the same event: when this app comes first, its function fails and Swell delivers the event again. If the order still has no due date an hour after the first failed delivery, Wholesale Desk is taken to be gone or failing, and the order is invoiced without one: Lexware applies the payment terms of the contact or the account. Later shipments and changes to them leave a finished invoice as it is. Only a first try that Lexware cut short is finished when Swell delivers the event again.
 
 ## Tax
 
@@ -135,7 +139,7 @@ A key with selected permissions needs: profile (read), invoices (read and write)
 | Settings | `settings/connection.json`, `settings/documents.json` | Key, switch, document options; **Test connection** and **Retry failed documents** |
 | Models | `models/documents.json`, `models/alerts.json`, `models/orders.json` | The ledger of documents; open alerts; a link from the order to its documents |
 | Views | `content/documents.json`, `content/orders.json` | The documents list and page; the order's tab and actions |
-| Event functions | `functions/invoice-order.ts`, `functions/invoice-placed-order.ts`, `functions/credit-refund.ts` | `order.paid`, `order.submitted` (unpaid orders of the listed payment methods) and `payment.refund.succeeded`, only while the app is switched on |
+| Event functions | `functions/invoice-order.ts`, `functions/invoice-placed-order.ts`, `functions/invoice-shipped-order.ts`, `functions/credit-refund.ts` | `order.paid`, `order.submitted` (unpaid orders of the listed payment methods), `shipment.created` and `shipment.updated` (such orders with terms from the first shipment) and `payment.refund.succeeded`, only while the app is switched on |
 | Actions | `functions/create-invoice.ts`, `process-document.ts`, `resolve-document.ts`, `test-connection.ts` | The dashboard buttons |
 | Workflow | `functions/process-documents.ts` | Bulk work in steps of five documents, at Lexware's pace |
 | Notifications | `notifications/document-ready.*`, `notifications/alert.*` | The customer's e-mail; the administrators' alert |
