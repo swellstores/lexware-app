@@ -24,7 +24,7 @@
           "loading_label": "Starting…",
           "modal": {
             "title": "Create Lexware invoices",
-            "description": "Creates an invoice in Lexware for each selected order that has none yet, paid or not. Orders that already have one are left alone. Orders in other currencies than EUR are skipped. The results appear under Orders → Lexware documents.",
+            "description": "Creates an invoice in Lexware for each selected order that has none yet, paid or not. Orders not in EUR are skipped. Results appear under Orders → Lexware documents.",
             "submit_label": "Create invoices"
           }
         }
@@ -39,10 +39,9 @@
           "label": "Create Lexware invoice",
           "function": "create-invoice",
           "loading_label": "Creating invoice…",
-          "hint": "Creates the invoice for this order in Lexware now, or shows the one it has",
           "modal": {
             "title": "Create Lexware invoice",
-            "description": "Creates the invoice for this order in Lexware now, whether or not the order is paid. If the order already has one, nothing is created.",
+            "description": "Even if the order isn't paid yet. If it already has an invoice, nothing is created.",
             "submit_label": "Create invoice"
           }
         }

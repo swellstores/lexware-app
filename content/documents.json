@@ -1,7 +1,6 @@
 {
   "collection": "documents",
   "label": "Lexware documents",
-  "description": "Invoices and credit notes created in Lexware Office, and the ones that could not be created.",
   "fields": [
     {
       "id": "number",
@@ -367,7 +366,6 @@
           "label": "Retry",
           "function": "process-document",
           "loading_label": "Trying again…",
-          "hint": "Tries again to create this document in Lexware",
           "conditions": {
             "status": {
               "$in": [
@@ -404,7 +402,7 @@
           },
           "modal": {
             "title": "Mark as resolved",
-            "description": "Use this after you created the document in Lexware by hand, or decided that none is needed. The app will not create it and stops listing it under Needs attention.",
+            "description": "For a document you created in Lexware by hand, or one that isn't needed. The app won't create it and stops listing it under Needs attention.",
             "submit_label": "Mark as resolved",
             "fields": [
               {

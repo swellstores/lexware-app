@@ -1,7 +1,7 @@
 {
   "collection": "alerts",
   "label": "Lexware Office needs attention",
-  "description": "Tells the store's administrators that Lexware refuses the connection, or that invoices or credit notes could not be created. One e-mail per incident, not one per order.",
+  "description": "Sent to store admins when Lexware refuses the connection or a document can't be created. One e-mail per incident, not per order.",
   "method": "email",
   "admin": true,
   "event": "created",
