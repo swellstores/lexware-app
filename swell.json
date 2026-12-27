@@ -9,34 +9,28 @@
 	"repository_url": "https://github.com/swellstores/lexware-app",
 	"images": [
 		{
-			"id": "invoices",
-			"image_src": "assets/images/1-invoices.png",
-			"title": "Paid orders, invoiced in Lexware",
-			"description": "An invoice is created in Lexware Office when an order is paid, and a credit note when it is refunded."
+			"id": "cover",
+			"title": "Lexware Office for Swell",
+			"description": "Paid orders become Lexware Office invoices with the VAT you charged. Refunds become credit notes.",
+			"image_src": "assets/images/1-cover.png"
+		},
+		{
+			"id": "how-it-works",
+			"title": "Lexware Office invoices for paid orders",
+			"description": "Invoices use your Lexware number range and layout. Create them as drafts to review, or finalized at once.",
+			"image_src": "assets/images/2-how-it-works.png"
+		},
+		{
+			"id": "documents",
+			"title": "Every invoice and credit note",
+			"description": "The list shows each invoice and credit note with its number, order, customer, total and status.",
+			"image_src": "assets/images/3-documents.png"
 		},
 		{
 			"id": "on-the-order",
-			"image_src": "assets/images/2-on-the-order.png",
-			"title": "Every document, on its order",
-			"description": "Each order shows its invoice and credit notes, with the Lexware number, the PDF and a link into Lexware."
-		},
-		{
-			"id": "exact",
-			"image_src": "assets/images/3-exact-to-the-cent.png",
-			"title": "Exact to the cent",
-			"description": "The invoice total is what the customer paid, with the right Lexware tax type for Germany, the EU and exports."
-		},
-		{
-			"id": "needs-attention",
-			"image_src": "assets/images/4-needs-attention.png",
-			"title": "Nothing lost quietly",
-			"description": "What Lexware refuses is listed with the reason. Correct the cause and retry, one by one or all at once."
-		},
-		{
-			"id": "setup",
-			"image_src": "assets/images/5-setup.png",
-			"title": "Set up in a minute",
-			"description": "Paste your Lexware API key, test the connection, and start with drafts until you are ready."
+			"title": "The credit note names its invoice",
+			"description": "Each order shows its Lexware documents, with their numbers and totals. A credit note names the invoice it belongs to.",
+			"image_src": "assets/images/4-on-the-order.png"
 		}
 	],
 	"permissions": [
